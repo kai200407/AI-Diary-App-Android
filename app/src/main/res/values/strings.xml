@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">journal</string>
+    <string name="main_screen_route">main</string>
+    <string name="settings_screen_route">settings</string>
+</resources>
