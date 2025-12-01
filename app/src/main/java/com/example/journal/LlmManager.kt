@@ -1,92 +1,197 @@
 package com.example.journal
 
 import android.content.Context
-import java.lang.Exception
+import com.google.gson.Gson
 
 /**
  * LLM 管理器
- * 负责根据用户设置选择合适的 AI 模型并生成日记
+ * 负责根据用户设置选择合适的 AI 模型并生成日记 / 待办清单 / 情绪分析
  */
 class LlmManager(private val context: Context) {
     private val openAIProvider = OpenAIProvider()
     private val deepSeekProvider = DeepSeekProvider()
+    private val gson = Gson()
 
     /**
-     * 生成日记
-     * 
-     * @param notes 笔记列表
-     * @return 生成的日记内容，如果出错则返回错误信息
+     * 生成结果：包含日记正文、待办清单和情绪信息
      */
-    suspend fun generateDiary(notes: List<String>): String {
+    data class DiaryGenerationResult(
+        val content: String,
+        val todoList: List<String>,
+        val moodLabel: String?,
+        val moodScore: Int?
+    )
+
+    /**
+     * 情绪分析结果
+     */
+    data class MoodResult(
+        val label: String,
+        val score: Int
+    )
+
+    /**
+     * 生成「日记 + 待办清单 + 情绪分析」
+     *
+     * 约定输出格式：
+     * - 上半部分是日记正文
+     * - 中间一行是分隔符：---TODO---
+     * - 下半部分是待办清单，每行以 "- " 开头，最多 5~10 条
+     *
+     * 然后基于日记正文再调用一次 LLM 做情绪分析。
+     */
+    suspend fun generateDiaryWithTodo(notes: List<String>): DiaryGenerationResult {
         // 从 SettingsManager 获取 API Key 和模型类型
         val apiKey = SettingsManager.getApiKey(context)
         val aiModel = SettingsManager.getAiModel(context)
 
         // 检查 API Key 是否已设置
         if (apiKey.isBlank()) {
-            return "错误：请先在设置中配置 API 密钥"
+            throw IllegalStateException("请先在设置中配置 API 密钥")
         }
 
         // 根据模型类型选择 Provider
         val provider = when (aiModel) {
             "OpenAI" -> openAIProvider
             "DeepSeek" -> deepSeekProvider
-            else -> {
-                // 如果模型名称不匹配，默认使用 OpenAI
-                openAIProvider
-            }
+            else -> openAIProvider
         }
 
         // 将笔记列表整合成完整的 Prompt
-        val prompt = buildPrompt(notes)
+        val prompt = buildDiaryWithTodoPrompt(notes)
 
         // 调用所选 Provider 的 generate 函数
+        val raw = provider.generate(prompt, apiKey)
+        val (content, todos) = parseDiaryAndTodo(raw)
+
+        // 基于日记正文做情绪分析
+        val mood = analyzeMood(content)
+
+        return DiaryGenerationResult(
+            content = content,
+            todoList = todos,
+            moodLabel = mood?.label,
+            moodScore = mood?.score
+        )
+    }
+
+    /**
+     * 单独对一篇日记做情绪分析（供详情页按需调用）
+     */
+    suspend fun analyzeMood(content: String): MoodResult? {
+        val apiKey = SettingsManager.getApiKey(context)
+        if (apiKey.isBlank()) {
+            // 不抛异常，返回 null，让调用方自行决定是否提示
+            return null
+        }
+
+        val aiModel = SettingsManager.getAiModel(context)
+        val provider = when (aiModel) {
+            "OpenAI" -> openAIProvider
+            "DeepSeek" -> deepSeekProvider
+            else -> openAIProvider
+        }
+
+        val prompt = buildMoodPrompt(content)
+        val raw = provider.generate(prompt, apiKey)
+
         return try {
-            provider.generate(prompt, apiKey)
-        } catch (e: Exception) {
-            "生成日记时出错：${e.message}"
+            gson.fromJson(raw.trim(), MoodResult::class.java)
+        } catch (_: Exception) {
+            null
         }
     }
 
     /**
-     * 构建提示词
-     *
-     * @param notes 笔记列表
-     * @return 完整的提示词
+     * 构建「日记 + 待办清单」的 Prompt
      */
-    private fun buildPrompt(notes: List<String>): String {
+    private fun buildDiaryWithTodoPrompt(notes: List<String>): String {
         val notesText = if (notes.isEmpty()) {
             "今天我没有记录下任何具体的想法，感到有些空白。"
         } else {
             notes.joinToString("\n") { "- $it" }
         }
 
-        // 使用 """...""".trimIndent() 来保持格式整洁
         return """
-            # Role: 你的角色是一位资深的日记整理师、生活记录分析家，也是我的私人助理。
+            # Role
+            你是一位资深的日记整理师、生活记录分析师，也是我的时间管理助理。
             
-            # Profile:
-            - 你非常擅长理解和共情，能够从零散、口语化的记录中，洞察我内心深处的情感和真实想法。
-            - 你文笔优美、逻辑清晰，能将琐碎的日常片段，整合成一篇充满真情实感、可读性强的日记。
-            - 你会以一种积极、支持和鼓励的口吻与我对话。
-
-            # Task:
-            请根据我今天提供的以下零散、无序的语音笔记内容，为我整理成一篇完整的、高质量的今日日记。
-
-            # Workflow:
-            1.  **通读并理解**：仔细阅读我所有的笔记片段，理解每句话背后可能的情境和情绪。
-            2.  **提炼核心主题**：分析今天所有记录中最核心的事件、情绪或思考是什么？（例如：是关于工作的焦虑？还是对某个新事物的兴奋？）
-            3.  **构建日记结构**：按照“引入（今日总体感受）-> 主体（按时间线或主题详细展开）-> 结尾（总结、反思或展望）”的结构来组织文章。
-            4.  **润色与创作**：用第一人称“我”的口吻，将内容自然地串联起来。请不要只是简单地罗列，而是要进行有机的再创作，补充合理的细节和心理活动，使其成为一篇连贯的文章。
-            5.  **（可选）洞察与提问**：如果内容中体现了某种反复出现的情绪或困境，可以在日记的末尾，以“今日反思”或“一个小提醒”的形式，提出一个温和的、引导我思考的问题。
-
-            # Input:
-            以下是我今天记录下的想法，它们可能是跳跃的、不连贯的：
+            # Profile
+            - 你擅长从零散、口语化的记录中，整理出一篇有情绪、有结构的今日日记。
+            - 你还能从日记内容中，识别出可以执行的「待办事项」，帮助我管理生活和工作。
+            
+            # Task
+            1. 先阅读我今天的所有碎片笔记。
+            2. 帮我写一篇完整的今日日记（使用第一人称「我」，语言自然、真诚，有情绪、有细节）。
+            3. 然后基于这篇日记，总结出一个「待办清单」，包含 3~10 条可执行的事项。
+               - 每一条待办都要是可以实际执行的动作，例如「给 XX 回消息」「整理 XX 文档」「为 XX 预留 30 分钟思考时间」等。
+               - 尽量具体，不要写成「多思考」「保持乐观」这种无法执行的句子。
+            
+            # Input（今天的碎片笔记）
             $notesText
 
-            # Output:
-            请直接输出整理好的日记正文，无需包含任何解释性的前言或结尾。
+            # Output 格式（非常重要，必须严格遵守）
+            1. 先输出整理好的日记正文（不需要任何标题，直接开始写日记）。
+            2. 日记正文结束后，单独输出一行分隔符：
+               ---TODO---
+            3. 分隔符下面，逐行输出待办清单，每一行以「- 」开头，例如：
+               - 给 XX 发一条确认进度的消息
+               - 把今天想到的产品想法整理成文档
+               - 晚上 10 点前把手机放到客厅，避免继续刷视频
+
+            注意：
+            - 不要在输出中添加额外的解释或说明。
+            - 不要改变分隔符文本，必须是：---TODO---
+            - 待办清单最多 10 条，如果不够可以少于 10 条，也可以为空。
         """.trimIndent()
     }
 
+    /**
+     * 构建情绪分析 Prompt，要求模型返回 JSON：{"label":"开心","score":2}
+     */
+    private fun buildMoodPrompt(content: String): String {
+        return """
+            你是一名情绪分析助手。下面会给你一篇中文日记正文，请你判断作者整体的情绪状态。
+
+            # 日记内容
+            $content
+
+            # 任务
+            1. 读懂日记的整体情绪（例如：开心、愉悦、平静、紧张、焦虑、愤怒、悲伤、失落等）。
+            2. 给出一个情绪评分 score：
+               -2 表示非常负面
+               -1 表示略微负面
+                0 表示整体中性
+                1 表示略微正面
+                2 表示非常正面
+
+            # 输出要求（务必严格遵守）
+            - 只输出一个 JSON 对象，不要输出任何多余的文字。
+            - JSON 格式如下：
+              {"label": "开心", "score": 2}
+            - label 使用简短的中文情绪词。
+        """.trimIndent()
+    }
+
+    /**
+     * 根据约定分隔符解析出日记正文和待办清单
+     */
+    private fun parseDiaryAndTodo(raw: String): Pair<String, List<String>> {
+        val separator = "\n---TODO---"
+        val parts = raw.split(separator, limit = 2)
+
+        val diaryContent = parts.getOrNull(0)?.trim().orEmpty()
+        val todoSection = parts.getOrNull(1)?.trim().orEmpty()
+
+        val todos = todoSection
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.startsWith("- ") }
+            .map { it.removePrefix("- ").trim() }
+            .filter { it.isNotEmpty() }
+            .take(10)
+            .toList()
+
+        return diaryContent to todos
+    }
 }
