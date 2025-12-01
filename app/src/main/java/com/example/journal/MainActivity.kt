@@ -16,9 +16,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.journal.ui.theme.JournalTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * 全局导航入口
+ *
+ * 路由说明：
+ * - "diaryList"：日记列表页（默认入口）
+ * - "today"：今天记录/生成页面（原 MainScreen）
+ * - "diaryDetail/{diaryId}"：日记详情页
+ * - "settings"：设置页
+ */
 @Composable
 fun Navigation(activity: ComponentActivity) {
     val navController = rememberNavController()
@@ -43,6 +54,7 @@ fun Navigation(activity: ComponentActivity) {
     val noteDao = remember { database.noteDao() }
     val diaryDao = remember { database.diaryDao() }
 
+    // 语音识别结果回调：将识别出的文本存为 Note
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
         onResult = { result ->
@@ -51,7 +63,7 @@ fun Navigation(activity: ComponentActivity) {
                 val results = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 val spokenText = results?.firstOrNull()
 
-                if (spokenText != null && spokenText.isNotBlank()) {
+                if (!spokenText.isNullOrBlank()) {
                     CoroutineScope(Dispatchers.IO).launch {
                         val note = Note(
                             content = spokenText,
@@ -64,6 +76,7 @@ fun Navigation(activity: ComponentActivity) {
         }
     )
 
+    // 启动语音识别 Intent
     val launchSpeechRecognizer = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -79,6 +92,7 @@ fun Navigation(activity: ComponentActivity) {
         }
     }
 
+    // 录音权限请求
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { isGranted ->
@@ -90,6 +104,7 @@ fun Navigation(activity: ComponentActivity) {
         }
     )
 
+    // 对外暴露的语音识别启动入口
     val onStartSpeechRecognition = {
         when (PackageManager.PERMISSION_GRANTED) {
             ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) -> {
@@ -103,9 +118,18 @@ fun Navigation(activity: ComponentActivity) {
 
     NavHost(
         navController = navController,
-        startDestination = "main"
+        startDestination = "diaryList"
     ) {
-        composable("main") {
+        // 日记列表页
+        composable("diaryList") {
+            DiaryListScreen(
+                navController = navController,
+                diaryDao = diaryDao
+            )
+        }
+
+        // 今天记录 / 生成页面
+        composable("today") {
             MainScreen(
                 navController = navController,
                 noteDao = noteDao,
@@ -115,6 +139,24 @@ fun Navigation(activity: ComponentActivity) {
             )
         }
 
+        // 日记详情页
+        composable(
+            route = "diaryDetail/{diaryId}",
+            arguments = listOf(
+                navArgument("diaryId") { type = NavType.LongType }
+            )
+        ) { backStackEntry ->
+            val diaryId = backStackEntry.arguments?.getLong("diaryId") ?: return@composable
+
+            DiaryDetailScreen(
+                navController = navController,
+                diaryId = diaryId,
+                diaryDao = diaryDao,
+                noteDao = noteDao
+            )
+        }
+
+        // 设置页
         composable("settings") {
             SettingsScreen(navController = navController)
         }
