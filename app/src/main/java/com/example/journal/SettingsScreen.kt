@@ -9,38 +9,53 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api // 【新增】导入 ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.example.journal.ui.theme.JournalTheme
 
-// 【删除】import androidx.compose.material3.ExposedDropdownMenu (会导致 Unresolved reference)
-
-@OptIn(ExperimentalMaterial3Api::class) // 【新增】添加注解以支持 Experimental API
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(navController: NavController) {
-    var apiKey by remember { mutableStateOf("") }
-    var selectedProvider by remember { mutableStateOf("OpenAI") }
+    val context = LocalContext.current
+
+    var apiKey by remember {
+        mutableStateOf(SettingsManager.getApiKey(context))
+    }
+
+    var selectedProvider by remember {
+        mutableStateOf(SettingsManager.getAiModel(context).ifEmpty { "OpenAI" })
+    }
+
     var isExpanded by remember { mutableStateOf(false) }
 
     val providers = listOf("OpenAI", "DeepSeek")
+
+    // 1. 使用 DisposableEffect 来确保在离开屏幕时总是保存设置
+    DisposableEffect(key1 = Unit) {
+        onDispose {
+            SettingsManager.saveApiKey(context, apiKey)
+            SettingsManager.saveAiModel(context, selectedProvider)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -49,6 +64,7 @@ fun SettingsScreen(navController: NavController) {
                     Text(text = "设置")
                 },
                 navigationIcon = {
+                    // 2. 让返回按钮只负责返回操作
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
                             imageVector = Icons.Default.ArrowBack,
@@ -65,7 +81,6 @@ fun SettingsScreen(navController: NavController) {
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            // API 密钥输入框
             TextField(
                 value = apiKey,
                 onValueChange = { apiKey = it },
@@ -76,7 +91,6 @@ fun SettingsScreen(navController: NavController) {
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // AI 模型下拉菜单
             ExposedDropdownMenuBox(
                 expanded = isExpanded,
                 onExpandedChange = { isExpanded = !isExpanded },
@@ -92,9 +106,8 @@ fun SettingsScreen(navController: NavController) {
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor() // 必须保留这个 modifier
+                        .menuAnchor()
                 )
-                // ExposedDropdownMenu 是 ExposedDropdownMenuBoxScope 的成员函数，无需 import
                 ExposedDropdownMenu(
                     expanded = isExpanded,
                     onDismissRequest = { isExpanded = false }

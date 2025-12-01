@@ -3,6 +3,7 @@ package com.example.journal
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -17,10 +18,14 @@ interface NoteDao {
     suspend fun insertNote(note: Note)
 
     /**
+     * 更新笔记 (新增，用于更新 diaryId)
+     */
+    @Update
+    suspend fun updateNote(note: Note)
+
+    /**
      * 获取今天的所有笔记
-     * 根据时间戳判断是否为今天（从今天 00:00:00 开始）
      */
     @Query("SELECT * FROM notes WHERE timestamp >= :startOfDay ORDER BY timestamp DESC")
     fun getTodayNotes(startOfDay: Long): Flow<List<Note>>
 }
-

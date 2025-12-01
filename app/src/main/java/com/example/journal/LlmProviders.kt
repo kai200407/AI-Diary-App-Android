@@ -1,12 +1,21 @@
 package com.example.journal
 
 import com.google.gson.annotations.SerializedName
+import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.POST
+import java.util.concurrent.TimeUnit
+
+// ==================== 全局网络配置 =====================
+private val llmApiClient = OkHttpClient.Builder()
+    .readTimeout(60, TimeUnit.SECONDS)
+    .connectTimeout(60, TimeUnit.SECONDS)
+    .build()
+
 
 // ==================== OpenAI 数据类 ====================
 
@@ -92,6 +101,7 @@ interface DeepSeekApi {
 class OpenAIProvider : LlmProvider {
     private val retrofit = Retrofit.Builder()
         .baseUrl("https://api.openai.com/")
+        .client(llmApiClient) // 使用自定义的 OkHttpClient
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
@@ -136,6 +146,7 @@ class OpenAIProvider : LlmProvider {
 class DeepSeekProvider : LlmProvider {
     private val retrofit = Retrofit.Builder()
         .baseUrl("https://api.deepseek.com/")
+        .client(llmApiClient) // 使用自定义的 OkHttpClient
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
@@ -173,4 +184,3 @@ class DeepSeekProvider : LlmProvider {
         }
     }
 }
-

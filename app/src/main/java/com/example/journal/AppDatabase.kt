@@ -7,10 +7,14 @@ import androidx.room.RoomDatabase
 
 /**
  * 应用数据库
+ * 修改：增加 Diary 实体，版本号升级为 2
  */
-@Database(entities = [Note::class], version = 1, exportSchema = false)
+@Database(entities = [Note::class, Diary::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
+
     abstract fun noteDao(): NoteDao
+    // 新增 DiaryDao
+    abstract fun diaryDao(): DiaryDao
 
     companion object {
         @Volatile
@@ -22,11 +26,13 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "journal_database"
-                ).build()
+                )
+                // 开发阶段允许破坏性迁移（数据库结构变动时清空数据），防止崩溃
+                .fallbackToDestructiveMigration() 
+                .build()
                 INSTANCE = instance
                 instance
             }
         }
     }
 }
-
