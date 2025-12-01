@@ -41,11 +41,12 @@ class MainActivity : ComponentActivity() {
 /**
  * 全局导航入口
  *
- * 路由说明：
- * - "diaryList"：日记列表页（默认入口）
- * - "today"：今天记录/生成页面（原 MainScreen）
- * - "diaryDetail/{diaryId}"：日记详情页
- * - "settings"：设置页
+     * 路由说明：
+     * - "diaryList"：日记列表页（默认入口）
+     * - "today"：今天记录/生成页面（原 MainScreen）
+     * - "diaryDetail/{diaryId}"：日记详情页
+     * - "moodTrend"：情绪趋势页
+     * - "settings"：设置页
  */
 @Composable
 fun Navigation(activity: ComponentActivity) {
@@ -153,6 +154,14 @@ fun Navigation(activity: ComponentActivity) {
                 diaryId = diaryId,
                 diaryDao = diaryDao,
                 noteDao = noteDao
+            )
+        }
+
+        // 情绪趋势页
+        composable("moodTrend") {
+            MoodTrendScreen(
+                navController = navController,
+                diaryDao = diaryDao
             )
         }
 

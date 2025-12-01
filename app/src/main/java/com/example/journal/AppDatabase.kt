@@ -7,9 +7,9 @@ import androidx.room.RoomDatabase
 
 /**
  * 应用数据库
- * 修改：增加 Diary 实体，版本号升级为 2
+ * 修改：增加 Diary 实体，版本号升级为 4（新增 todoRaw / mood 字段）
  */
-@Database(entities = [Note::class, Diary::class], version = 2, exportSchema = false)
+@Database(entities = [Note::class, Diary::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun noteDao(): NoteDao

@@ -16,13 +16,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,9 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -54,12 +51,23 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
+/**
+ * 今天记录 / 生成页面
+ *
+ * 职责：
+ * - 展示当天所有碎片 Note（按时间倒序）。
+ * - 支持通过语音继续追加 Note。
+ * - 使用当天所有 Note 调用 LLM 生成一篇新的 Diary（一天可以多篇，不覆盖旧数据）。
+ *
+ * 说明：
+ * - 日记的集中浏览交给 DiaryListScreen；这里不再尝试只展示“唯一一篇今日日记”。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     navController: NavController,
     noteDao: NoteDao,
-    diaryDao: DiaryDao, // 新增参数
+    diaryDao: DiaryDao,
     context: Context,
     onStartSpeechRecognition: () -> Unit = {}
 ) {
@@ -75,9 +83,8 @@ fun MainScreen(
         calendar.timeInMillis
     }
 
-    // 观察数据
+    // 当天碎片笔记
     val todayNotes by noteDao.getTodayNotes(startOfDay).collectAsState(initial = emptyList())
-    val todayDiary by diaryDao.getDiaryByDate(startOfDay).collectAsState(initial = null)
 
     var showDialog by remember { mutableStateOf(false) }
     var currentGeneratedContent by remember { mutableStateOf("") } // 用于 Dialog 展示的内容
@@ -88,8 +95,16 @@ fun MainScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "AI 日记") },
+                title = { Text(text = "今天 · 记录") },
                 actions = {
+                    // 跳转到日记列表页
+                    IconButton(onClick = { navController.navigate("diaryList") }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.List,
+                            contentDescription = "查看日记列表"
+                        )
+                    }
+                    // 设置页
                     IconButton(onClick = { navController.navigate("settings") }) {
                         Icon(
                             imageVector = Icons.Default.Settings,
@@ -107,50 +122,17 @@ fun MainScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // 列表区域：包含“今日生成的日记”和“碎片笔记列表”
+            // 当天碎片笔记列表
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                // 1. 如果今天已经生成了日记，显示在最上方
-                if (todayDiary != null) {
-                    item {
-                        Text(
-                            text = "✨ 今日 AI 日记",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                            ),
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = todayDiary!!.content,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "生成于: ${java.text.SimpleDateFormat("HH:mm").format(todayDiary!!.createdAt)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Divider(modifier = Modifier.padding(bottom = 16.dp))
-                    }
-                }
-
-                // 2. 碎片笔记列表
                 item {
                     Text(
-                        text = "📝 碎片想法",
-                        style = MaterialTheme.typography.titleSmall,
+                        text = "📝 今日碎片想法",
+                        style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
@@ -161,8 +143,9 @@ fun MainScreen(
                             text = "还没有记录，快去说两句吧...",
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            color = Color.Gray
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)
                         )
                     }
                 } else {
@@ -191,7 +174,9 @@ fun MainScreen(
             ) {
                 Button(
                     onClick = { onStartSpeechRecognition() },
-                    modifier = Modifier.weight(1f).height(56.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
                 ) {
                     Text(text = "记录新想法")
                 }
@@ -209,25 +194,33 @@ fun MainScreen(
                         coroutineScope.launch {
                             try {
                                 val notesContent = todayNotes.map { it.content }
-                                val result = llmManager.generateDiary(notesContent)
+                                val result = llmManager.generateDiaryWithTodo(notesContent)
 
-                                if (result.startsWith("错误：") || result.startsWith("生成日记时出错：")) {
-                                    Toast.makeText(context, result, Toast.LENGTH_LONG).show()
-                                } else {
-                                    // 生成成功
-                                    currentGeneratedContent = result
-                                    
-                                    // --- 数据库操作 ---
-                                    val newDiary = Diary(
-                                        date = startOfDay,
-                                        content = result,
-                                        createdAt = System.currentTimeMillis()
-                                    )
-                                    diaryDao.insertDiary(newDiary)
+                                // 生成成功
+                                currentGeneratedContent = result.content
 
-                                    // 显示弹窗
-                                    showDialog = true
+                                // --- 数据库操作 ---
+                                val newDiary = Diary(
+                                    date = startOfDay,
+                                    content = result.content,
+                                    createdAt = System.currentTimeMillis(),
+                                    todoRaw = if (result.todoList.isEmpty()) null
+                                    else result.todoList.joinToString("\n"),
+                                    moodLabel = result.moodLabel,
+                                    moodScore = result.moodScore
+                                )
+                                val diaryId = diaryDao.insertDiary(newDiary)
+
+                                // 可选：将当天参与生成的 Notes 关联到最新日记上
+                                todayNotes.forEach { note ->
+                                    noteDao.updateNote(note.copy(diaryId = diaryId))
                                 }
+
+                                // 显示弹窗
+                                showDialog = true
+                            } catch (e: IllegalStateException) {
+                                // 多为 API Key 未配置等业务错误
+                                Toast.makeText(context, e.message ?: "生成日记失败", Toast.LENGTH_LONG).show()
                             } catch (e: Exception) {
                                 Toast.makeText(context, "流程出错：${e.message}", Toast.LENGTH_LONG).show()
                                 e.printStackTrace()
@@ -236,14 +229,15 @@ fun MainScreen(
                             }
                         }
                     },
-                    modifier = Modifier.weight(1f).height(56.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp),
                     enabled = !isLoading
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(modifier = Modifier.padding(4.dp))
                     } else {
-                        // 根据是否已有日记显示不同文案
-                        Text(text = if (todayDiary == null) "生成今日日记" else "重新生成")
+                        Text(text = "生成今日日记")
                     }
                 }
             }
@@ -256,7 +250,9 @@ fun MainScreen(
             onDismissRequest = { showDialog = false },
             title = { Text(text = "日记已生成并保存") },
             text = {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())){
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
                     Text(
                         text = currentGeneratedContent,
                         style = MaterialTheme.typography.bodyMedium
@@ -279,17 +275,32 @@ class FakeNoteDao : NoteDao {
         Note(id = 1, content = "预览笔记1", timestamp = System.currentTimeMillis(), diaryId = null),
         Note(id = 2, content = "预览笔记2", timestamp = System.currentTimeMillis(), diaryId = null)
     )
+
     override suspend fun insertNote(note: Note) {}
     override suspend fun updateNote(note: Note) {}
     override fun getTodayNotes(startOfDay: Long): Flow<List<Note>> = flowOf(notes)
+    override fun getNotesByDiaryId(diaryId: Long): Flow<List<Note>> = flowOf(emptyList())
 }
 
 class FakeDiaryDao : DiaryDao {
-    override suspend fun insertDiary(diary: Diary): Long = 1L
-    override fun getDiaryByDate(date: Long): Flow<Diary?> = flowOf(
-        Diary(1, System.currentTimeMillis(), "这是一篇已经生成的预览日记内容...", System.currentTimeMillis())
+    private val diaries = listOf(
+        Diary(
+            id = 1,
+            date = System.currentTimeMillis(),
+            content = "这是一篇已经生成的预览日记内容...",
+            createdAt = System.currentTimeMillis(),
+            moodLabel = "中性",
+            moodScore = 0,
+            todoRaw = null
+        )
     )
+
+    override suspend fun insertDiary(diary: Diary): Long = 1L
+    override fun getDiaryByDate(date: Long): Flow<Diary?> = flowOf(diaries.firstOrNull())
     override suspend fun deleteDiaryByDate(date: Long) {}
+    override fun getAllDiaries(): Flow<List<Diary>> = flowOf(diaries)
+    override fun getDiaryById(id: Long): Flow<Diary?> = flowOf(diaries.firstOrNull { it.id == id })
+    override fun getRecentDiaries(limit: Int): Flow<List<Diary>> = flowOf(diaries.take(limit))
 }
 
 @Preview(showBackground = true)
