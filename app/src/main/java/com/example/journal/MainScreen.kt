@@ -2,16 +2,42 @@ package com.example.journal
 
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Divider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -192,26 +218,12 @@ fun MainScreen(
                                     currentGeneratedContent = result
                                     
                                     // --- 数据库操作 ---
-                                    // 1. 如果已存在今日日记，先删除（覆盖逻辑）
-                                    if (todayDiary != null) {
-                                        diaryDao.deleteDiaryByDate(startOfDay)
-                                    }
-
-                                    // 2. 插入新日记
                                     val newDiary = Diary(
                                         date = startOfDay,
                                         content = result,
                                         createdAt = System.currentTimeMillis()
                                     )
-                                    val newDiaryId = diaryDao.insertDiary(newDiary)
-
-                                    // 3. 更新当日所有笔记的关联 ID
-                                    todayNotes.forEach { note ->
-                                        // 只有当 note 还没有关联或者需要重新关联时更新
-                                        // 这里简化为全部更新为最新的 diaryId
-                                        val updatedNote = note.copy(diaryId = newDiaryId)
-                                        noteDao.updateNote(updatedNote)
-                                    }
+                                    diaryDao.insertDiary(newDiary)
 
                                     // 显示弹窗
                                     showDialog = true
@@ -228,7 +240,7 @@ fun MainScreen(
                     enabled = !isLoading
                 ) {
                     if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.width(20.dp).height(20.dp))
+                        CircularProgressIndicator(modifier = Modifier.padding(4.dp))
                     } else {
                         // 根据是否已有日记显示不同文案
                         Text(text = if (todayDiary == null) "生成今日日记" else "重新生成")
@@ -244,11 +256,12 @@ fun MainScreen(
             onDismissRequest = { showDialog = false },
             title = { Text(text = "日记已生成并保存") },
             text = {
-                Text(
-                    text = currentGeneratedContent,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())){
+                    Text(
+                        text = currentGeneratedContent,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = { showDialog = false }) {
@@ -263,8 +276,8 @@ fun MainScreen(
 
 class FakeNoteDao : NoteDao {
     private val notes = listOf(
-        Note(id = 1, content = "预览笔记1", timestamp = System.currentTimeMillis()),
-        Note(id = 2, content = "预览笔记2", timestamp = System.currentTimeMillis())
+        Note(id = 1, content = "预览笔记1", timestamp = System.currentTimeMillis(), diaryId = null),
+        Note(id = 2, content = "预览笔记2", timestamp = System.currentTimeMillis(), diaryId = null)
     )
     override suspend fun insertNote(note: Note) {}
     override suspend fun updateNote(note: Note) {}

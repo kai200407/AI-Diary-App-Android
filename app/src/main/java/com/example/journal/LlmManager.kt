@@ -1,6 +1,7 @@
 package com.example.journal
 
 import android.content.Context
+import java.lang.Exception
 
 /**
  * LLM 管理器
@@ -81,7 +82,7 @@ class LlmManager(private val context: Context) {
 
             # Input:
             以下是我今天记录下的想法，它们可能是跳跃的、不连贯的：
-            ${notesText}
+            $notesText
 
             # Output:
             请直接输出整理好的日记正文，无需包含任何解释性的前言或结尾。
@@ -89,4 +90,3 @@ class LlmManager(private val context: Context) {
     }
 
 }
-
