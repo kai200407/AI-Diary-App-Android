@@ -40,4 +40,18 @@ class DiaryRepository(private val diaryDao: DiaryDao) {
     suspend fun deleteDiaryByDate(date: Long) {
         diaryDao.deleteDiaryByDate(date)
     }
+
+    /**
+     * 搜索日记内容
+     */
+    fun searchByContent(query: String): Flow<List<Diary>> {
+        return diaryDao.searchByContent(query)
+    }
+
+    /**
+     * 按日期范围查询
+     */
+    fun getDiariesByDateRange(startDate: Long, endDate: Long): Flow<List<Diary>> {
+        return diaryDao.getDiariesByDateRange(startDate, endDate)
+    }
 }

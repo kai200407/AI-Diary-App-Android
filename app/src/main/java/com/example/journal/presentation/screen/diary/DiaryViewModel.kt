@@ -32,6 +32,10 @@ class DiaryViewModel(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    // 搜索关键词
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
     init {
         loadAllDiaries()
     }
@@ -42,6 +46,30 @@ class DiaryViewModel(
                 _allDiaries.value = diaries
             }
         }
+    }
+
+    /**
+     * 执行搜索
+     */
+    fun searchDiaries(query: String) {
+        _searchQuery.value = query
+        if (query.isBlank()) {
+            loadAllDiaries()
+        } else {
+            viewModelScope.launch {
+                diaryRepository.searchByContent(query).collect { diaries ->
+                    _allDiaries.value = diaries
+                }
+            }
+        }
+    }
+
+    /**
+     * 清除搜索
+     */
+    fun clearSearch() {
+        _searchQuery.value = ""
+        loadAllDiaries()
     }
 
     /**
