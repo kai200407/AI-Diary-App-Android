@@ -21,8 +21,8 @@ class NoteRepository(private val noteDao: NoteDao) {
         return noteDao.getAllNotes()
     }
 
-    suspend fun insertNote(note: Note) {
-        noteDao.insertNote(note)
+    suspend fun insertNote(note: Note): Long {
+        return noteDao.insertNote(note)
     }
 
     suspend fun updateNote(note: Note) {
@@ -32,4 +32,31 @@ class NoteRepository(private val noteDao: NoteDao) {
     suspend fun deleteNoteById(id: Long) {
         noteDao.deleteNoteById(id)
     }
+
+    suspend fun deleteNote(note: Note) {
+        noteDao.deleteNote(note)
+    }
+
+    // ==================== 历史查询方法 ====================
+
+    fun getNotesByDateRange(startTime: Long, endTime: Long): Flow<List<Note>> {
+        return noteDao.getNotesByDateRange(startTime, endTime)
+    }
+
+    fun getAllNoteDates(): Flow<List<Long>> {
+        return noteDao.getAllNoteDates()
+    }
+
+    fun getNoteCount(): Flow<Int> {
+        return noteDao.getNoteCount()
+    }
+
+    suspend fun getNoteCountByDate(startTime: Long, endTime: Long): Int {
+        return noteDao.getNoteCountByDate(startTime, endTime)
+    }
+
+    fun searchNotes(query: String): Flow<List<Note>> {
+        return noteDao.searchNotes(query)
+    }
 }
+

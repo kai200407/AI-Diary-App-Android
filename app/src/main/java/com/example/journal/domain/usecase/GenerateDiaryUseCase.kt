@@ -4,13 +4,16 @@ import android.content.Context
 import com.example.journal.data.local.preferences.SettingsManager
 import com.example.journal.data.remote.provider.DeepSeekProvider
 import com.example.journal.data.remote.provider.LlmProvider
+import com.example.journal.data.remote.provider.ModelRegistry
 import com.example.journal.data.remote.provider.OpenAIProvider
 import com.example.journal.domain.model.DiaryGenerationResult
 import com.example.journal.domain.model.MoodResult
+import com.example.journal.domain.template.BuiltInTemplates
+import com.example.journal.domain.template.TemplateEngine
 import com.google.gson.Gson
 
 /**
- * 生成日记用例
+ * 生成日记用例 - 支持自定义提示词
  */
 class GenerateDiaryUseCase(private val context: Context) {
     private val openAIProvider = OpenAIProvider()
@@ -43,8 +46,13 @@ class GenerateDiaryUseCase(private val context: Context) {
     }
 
     private fun getProvider(aiModel: String): LlmProvider {
+        // 先尝试从 ModelRegistry 获取
+        val provider = ModelRegistry.getProviderByName(aiModel)
+        if (provider != null) return provider
+        
+        // 回退到旧逻辑
         return when (aiModel) {
-            "OpenAI" -> openAIProvider
+            "OpenAI", "OpenAI GPT" -> openAIProvider
             "DeepSeek" -> deepSeekProvider
             else -> openAIProvider
         }
@@ -66,6 +74,10 @@ class GenerateDiaryUseCase(private val context: Context) {
         }
     }
 
+    /**
+     * 构建日记生成提示词
+     * 支持用户自定义提示词或使用内置模板
+     */
     private fun buildDiaryWithTodoPrompt(notes: List<String>): String {
         val notesText = if (notes.isEmpty()) {
             "今天我没有记录下任何具体的想法，感到有些空白。"
@@ -73,6 +85,49 @@ class GenerateDiaryUseCase(private val context: Context) {
             notes.joinToString("\n") { "- $it" }
         }
 
+        // 检查是否启用自定义提示词
+        val useCustomPrompt = SettingsManager.isCustomPromptEnabled(context)
+        
+        if (useCustomPrompt) {
+            val customPrompt = SettingsManager.getCustomPromptContent(context)
+            if (customPrompt.isNotBlank()) {
+                // 使用用户自定义提示词，替换占位符
+                return TemplateEngine.render(customPrompt, mapOf(
+                    "NOTES" to notesText,
+                    "DATE" to com.example.journal.util.DateUtils.formatDate(System.currentTimeMillis())
+                ))
+            }
+        }
+
+        // 使用选中的内置模板
+        val templateId = SettingsManager.getSelectedTemplateId(context)
+        val template = BuiltInTemplates.getById(templateId)
+        
+        if (template != null) {
+            val params = TemplateEngine.createDiaryParams(notesText)
+            val basePrompt = TemplateEngine.render(template, params)
+            
+            // 添加待办清单生成指令
+            return """
+                $basePrompt
+                
+                # 额外要求
+                在日记正文结束后，请单独输出一行分隔符：
+                ---TODO---
+                然后逐行输出待办清单，每一行以「- 」开头。
+                待办清单应该是可以实际执行的动作，例如「给 XX 回消息」等。
+                最多 10 条待办事项。
+            """.trimIndent()
+        }
+
+        // 回退到默认提示词
+        return getDefaultPrompt(notesText)
+    }
+
+    /**
+     * 默认提示词（当没有选择模板时使用）
+     */
+    private fun getDefaultPrompt(notesText: String): String {
         return """
             # Role
             你是一位资深的日记整理师、生活记录分析师，也是我的时间管理助理。
@@ -150,3 +205,4 @@ class GenerateDiaryUseCase(private val context: Context) {
         return diaryContent to todos
     }
 }
+

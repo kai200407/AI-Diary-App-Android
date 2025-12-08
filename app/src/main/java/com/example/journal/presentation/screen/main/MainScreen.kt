@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,14 +18,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,12 +71,15 @@ fun MainScreen(
     val generateDiaryUseCase = GenerateDiaryUseCase(context)
 
     val viewModel: MainViewModel = viewModel(
-        factory = MainViewModel.Factory(noteRepository, diaryRepository, generateDiaryUseCase)
+        factory = MainViewModel.Factory(noteRepository, diaryRepository, generateDiaryUseCase, context)
     )
 
     val uiState by viewModel.uiState.collectAsState()
     val todayNotes by viewModel.todayNotes.collectAsState()
     val generatedContent by viewModel.generatedDiaryContent.collectAsState()
+    val inputMode by viewModel.inputMode.collectAsState()
+    val textInputContent by viewModel.textInputContent.collectAsState()
+    val privacyWarning by viewModel.privacyWarning.collectAsState()
 
     // 处理 UI 状态变化
     LaunchedEffect(uiState) {
@@ -87,6 +97,20 @@ fun MainScreen(
             TopAppBar(
                 title = { Text(text = "今天 · 记录") },
                 actions = {
+                    // 输入模式切换按钮
+                    IconButton(onClick = { viewModel.toggleInputMode() }) {
+                        Icon(
+                            imageVector = if (inputMode == InputMode.VOICE) Icons.Default.Keyboard else Icons.Default.Mic,
+                            contentDescription = if (inputMode == InputMode.VOICE) "切换到文本输入" else "切换到语音输入"
+                        )
+                    }
+                    // 历史按钮
+                    IconButton(onClick = { navController.navigate(Constants.Routes.NOTE_HISTORY) }) {
+                        Icon(
+                            imageVector = Icons.Default.History,
+                            contentDescription = "查看历史想法"
+                        )
+                    }
                     IconButton(onClick = { navController.navigate(Constants.Routes.DIARY_LIST) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.List,
@@ -128,7 +152,10 @@ fun MainScreen(
                 if (todayNotes.isEmpty()) {
                     item {
                         Text(
-                            text = "还没有记录，快去说两句吧...",
+                            text = if (inputMode == InputMode.VOICE) 
+                                "还没有记录，点击下方录音按钮开始..." 
+                            else 
+                                "还没有记录，在下方输入你的想法...",
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
@@ -143,35 +170,100 @@ fun MainScreen(
                 }
             }
 
-            // 底部按钮区域
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                Button(
-                    onClick = { onStartSpeechRecognition() },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp)
-                ) {
-                    Text(text = "记录新想法")
+            // 底部输入区域 - 根据模式显示不同内容
+            when (inputMode) {
+                InputMode.VOICE -> {
+                    // 语音模式：录音按钮 + 生成按钮
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        Button(
+                            onClick = { onStartSpeechRecognition() },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(text = "语音记录")
+                        }
+
+                        Spacer(modifier = Modifier.width(16.dp))
+
+                        Button(
+                            onClick = { viewModel.generateDiary() },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                            enabled = uiState !is MainViewModel.UiState.Loading
+                        ) {
+                            if (uiState is MainViewModel.UiState.Loading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text(text = "生成日记")
+                            }
+                        }
+                    }
                 }
+                InputMode.TEXT -> {
+                    // 文本模式：输入框 + 发送按钮
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = textInputContent,
+                                onValueChange = { viewModel.updateTextInput(it) },
+                                modifier = Modifier.weight(1f),
+                                placeholder = { Text("输入你的想法...") },
+                                maxLines = 3,
+                                trailingIcon = {
+                                    FilledIconButton(
+                                        onClick = { viewModel.submitTextInput() },
+                                        enabled = textInputContent.isNotBlank()
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Send,
+                                            contentDescription = "发送"
+                                        )
+                                    }
+                                }
+                            )
+                        }
 
-                Spacer(modifier = Modifier.width(16.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                Button(
-                    onClick = { viewModel.generateDiary() },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(56.dp),
-                    enabled = uiState !is MainViewModel.UiState.Loading
-                ) {
-                    if (uiState is MainViewModel.UiState.Loading) {
-                        CircularProgressIndicator(modifier = Modifier.padding(4.dp))
-                    } else {
-                        Text(text = "生成今日日记")
+                        Button(
+                            onClick = { viewModel.generateDiary() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            enabled = uiState !is MainViewModel.UiState.Loading
+                        ) {
+                            if (uiState is MainViewModel.UiState.Loading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text(text = "生成今日日记")
+                            }
+                        }
                     }
                 }
             }
@@ -196,6 +288,46 @@ fun MainScreen(
             confirmButton = {
                 TextButton(onClick = { viewModel.clearGeneratedContent() }) {
                     Text("太棒了")
+                }
+            }
+        )
+    }
+
+    // 敏感词警告弹窗
+    if (privacyWarning != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissPrivacyWarning() },
+            title = { Text(text = "⚠️ 隐私安全提醒") },
+            text = {
+                Column {
+                    Text(
+                        text = "检测到您的笔记中可能包含敏感信息：",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    privacyWarning?.warnings?.forEach { warning ->
+                        Text(
+                            text = "• $warning",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "建议不要在日记中记录敏感的个人信息。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmSaveWithWarning() }) {
+                    Text("仍然保存")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissPrivacyWarning() }) {
+                    Text("取消")
                 }
             }
         )

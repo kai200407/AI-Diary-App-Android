@@ -24,7 +24,9 @@ import com.example.journal.presentation.screen.diary.DiaryDetailScreen
 import com.example.journal.presentation.screen.diary.DiaryListScreen
 import com.example.journal.presentation.screen.main.MainScreen
 import com.example.journal.presentation.screen.mood.MoodTrendScreen
+import com.example.journal.presentation.screen.note.NoteHistoryScreen
 import com.example.journal.presentation.screen.settings.SettingsScreen
+import com.example.journal.presentation.screen.todo.TodoScreen
 import com.example.journal.util.Constants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,7 @@ import kotlinx.coroutines.launch
  * - "diaryDetail/{diaryId}"：日记详情页
  * - "moodTrend"：情绪趋势页
  * - "settings"：设置页
+ * - "noteHistory"：想法历史页
  */
 @Composable
 fun AppNavigation(activity: ComponentActivity) {
@@ -149,5 +152,16 @@ fun AppNavigation(activity: ComponentActivity) {
         composable(Constants.Routes.SETTINGS) {
             SettingsScreen(navController = navController)
         }
+
+        // 想法历史页
+        composable(Constants.Routes.NOTE_HISTORY) {
+            NoteHistoryScreen(navController = navController)
+        }
+
+        // 待办事项页
+        composable(Constants.Routes.TODO_LIST) {
+            TodoScreen(navController = navController)
+        }
     }
 }
+

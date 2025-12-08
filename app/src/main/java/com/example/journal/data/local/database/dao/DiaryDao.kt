@@ -32,4 +32,31 @@ interface DiaryDao {
 
     @Query("SELECT * FROM diaries ORDER BY date DESC LIMIT :limit")
     fun getRecentDiaries(limit: Int): Flow<List<Diary>>
+
+    // ==================== 搜索功能 ====================
+
+    /**
+     * 搜索日记内容
+     */
+    @Query("SELECT * FROM diaries WHERE content LIKE '%' || :query || '%' ORDER BY date DESC")
+    fun searchByContent(query: String): Flow<List<Diary>>
+
+    /**
+     * 按日期范围查询
+     */
+    @Query("SELECT * FROM diaries WHERE date >= :startDate AND date <= :endDate ORDER BY date DESC")
+    fun getDiariesByDateRange(startDate: Long, endDate: Long): Flow<List<Diary>>
+
+    /**
+     * 按情绪标签筛选
+     */
+    @Query("SELECT * FROM diaries WHERE moodLabel = :moodLabel ORDER BY date DESC")
+    fun getDiariesByMood(moodLabel: String): Flow<List<Diary>>
+
+    /**
+     * 获取日记总数
+     */
+    @Query("SELECT COUNT(*) FROM diaries")
+    fun getDiaryCount(): Flow<Int>
 }
+

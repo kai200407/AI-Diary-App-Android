@@ -11,6 +11,8 @@ object Constants {
         const val DIARY_DETAIL = "diaryDetail/{diaryId}"
         const val MOOD_TREND = "moodTrend"
         const val SETTINGS = "settings"
+        const val NOTE_HISTORY = "noteHistory"
+        const val TODO_LIST = "todoList"
 
         fun diaryDetail(diaryId: Long) = "diaryDetail/$diaryId"
     }
@@ -28,3 +30,4 @@ object Constants {
     // 最近日记数量（用于情绪趋势）
     const val RECENT_DIARY_LIMIT = 7
 }
+
