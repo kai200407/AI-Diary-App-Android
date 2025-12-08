@@ -1,5 +1,97 @@
 <resources>
-    <string name="app_name">journal</string>
-    <string name="main_screen_route">main</string>
-    <string name="settings_screen_route">settings</string>
+    <!-- 应用名称 -->
+    <string name="app_name">AI 日记</string>
+
+    <!-- 通用 -->
+    <string name="confirm">确定</string>
+    <string name="cancel">取消</string>
+    <string name="save">保存</string>
+    <string name="delete">删除</string>
+    <string name="back">返回</string>
+    <string name="loading">加载中...</string>
+    <string name="error">错误</string>
+    <string name="success">成功</string>
+
+    <!-- 导航 -->
+    <string name="nav_diary_list">日记列表</string>
+    <string name="nav_today">今天记录</string>
+    <string name="nav_mood_trend">情绪趋势</string>
+    <string name="nav_settings">设置</string>
+
+    <!-- 主页面 -->
+    <string name="main_title">今天 · 记录</string>
+    <string name="today_notes_title">📝 今日碎片想法</string>
+    <string name="no_notes_hint">还没有记录，快去说两句吧...</string>
+    <string name="btn_record_thought">记录新想法</string>
+    <string name="btn_generate_diary">生成今日日记</string>
+    <string name="please_record_first">请先记录一些笔记再生成日记</string>
+    <string name="diary_generated_title">日记已生成并保存</string>
+    <string name="great">太棒了</string>
+
+    <!-- 日记列表 -->
+    <string name="diary_list_title">AI 日记</string>
+    <string name="no_diary_hint">还没有生成任何日记。\n先去"今天记录"页面记录一些想法吧～</string>
+    <string name="generated_at">生成于 %s</string>
+    <string name="mood_label">情绪：%1$s（%2$d）</string>
+
+    <!-- 日记详情 -->
+    <string name="diary_detail_title">%s 的日记</string>
+    <string name="diary_not_found">未找到该日记，可能已被删除。</string>
+    <string name="todo_list_title">待办清单</string>
+    <string name="related_notes_title">关联的碎片想法</string>
+
+    <!-- 情绪趋势 -->
+    <string name="mood_trend_title">情绪趋势</string>
+    <string name="no_mood_data">最近还没有带有情绪分析的日记。\n先去生成几篇日记试试吧～</string>
+    <string name="mood_very_positive">最近心情很不错！继续保持 😊</string>
+    <string name="mood_positive">心情整体偏积极 🙂</string>
+    <string name="mood_neutral">心情比较平稳 😐</string>
+    <string name="mood_slightly_negative">最近可能有点小压力，注意调节 😔</string>
+    <string name="mood_negative">最近心情不太好，要好好照顾自己 💪</string>
+    <string name="recent_days_mood">最近 %d 天的情绪记录</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_subtitle">配置你的专属助手</string>
+    <string name="ai_service_config">AI 服务配置</string>
+    <string name="api_key_label">API 密钥 (Key)</string>
+    <string name="api_key_placeholder">sk-...</string>
+    <string name="api_key_hint">密钥仅保存在本地，用于直接请求 API，我们不会上传。</string>
+    <string name="ai_provider_label">AI 模型提供商</string>
+    <string name="model_style_hint">不同的模型会带来不同的日记写作风格。</string>
+
+    <!-- 提醒 -->
+    <string name="reminder_settings">提醒设置</string>
+    <string name="daily_reminder">每日提醒</string>
+    <string name="reminder_time">提醒时间</string>
+    <string name="notification_title">📝 该写日记啦</string>
+    <string name="notification_content">记录今天的想法，让 AI 帮你整理成日记吧！</string>
+
+    <!-- 语音 -->
+    <string name="speech_prompt">请开始说话...</string>
+    <string name="speech_not_supported">您的设备不支持语音识别</string>
+    <string name="permission_required">录音权限是使用语音记录功能的必要条件</string>
+
+    <!-- 导出 -->
+    <string name="export">导出</string>
+    <string name="export_markdown">导出为 Markdown</string>
+    <string name="export_text">导出为文本</string>
+    <string name="export_success">导出成功</string>
+    <string name="export_failed">导出失败</string>
+
+    <!-- 隐私 -->
+    <string name="privacy_warning_title">⚠️ 隐私安全提醒</string>
+    <string name="privacy_warning_content">检测到您的笔记中可能包含敏感信息，建议不要在日记中记录敏感的个人信息。</string>
+
+    <!-- 标签 -->
+    <string name="tags">标签</string>
+    <string name="add_tag">添加标签</string>
+    <string name="manage_tags">管理标签</string>
+    <string name="tag_name">标签名称</string>
+    <string name="tag_color">标签颜色</string>
+
+    <!-- 语言 -->
+    <string name="language_settings">语言设置</string>
+    <string name="language_chinese">中文</string>
+    <string name="language_english">English</string>
 </resources>

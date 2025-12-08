@@ -1,70 +1,37 @@
-package com.example.journal
+package com.example.journal.domain.usecase
 
 import android.content.Context
+import com.example.journal.data.local.preferences.SettingsManager
+import com.example.journal.data.remote.provider.DeepSeekProvider
+import com.example.journal.data.remote.provider.LlmProvider
+import com.example.journal.data.remote.provider.OpenAIProvider
+import com.example.journal.domain.model.DiaryGenerationResult
+import com.example.journal.domain.model.MoodResult
 import com.google.gson.Gson
 
 /**
- * LLM 管理器
- * 负责根据用户设置选择合适的 AI 模型并生成日记 / 待办清单 / 情绪分析
+ * 生成日记用例
  */
-class LlmManager(private val context: Context) {
+class GenerateDiaryUseCase(private val context: Context) {
     private val openAIProvider = OpenAIProvider()
     private val deepSeekProvider = DeepSeekProvider()
     private val gson = Gson()
 
     /**
-     * 生成结果：包含日记正文、待办清单和情绪信息
-     */
-    data class DiaryGenerationResult(
-        val content: String,
-        val todoList: List<String>,
-        val moodLabel: String?,
-        val moodScore: Int?
-    )
-
-    /**
-     * 情绪分析结果
-     */
-    data class MoodResult(
-        val label: String,
-        val score: Int
-    )
-
-    /**
      * 生成「日记 + 待办清单 + 情绪分析」
-     *
-     * 约定输出格式：
-     * - 上半部分是日记正文
-     * - 中间一行是分隔符：---TODO---
-     * - 下半部分是待办清单，每行以 "- " 开头，最多 5~10 条
-     *
-     * 然后基于日记正文再调用一次 LLM 做情绪分析。
      */
-    suspend fun generateDiaryWithTodo(notes: List<String>): DiaryGenerationResult {
-        // 从 SettingsManager 获取 API Key 和模型类型
+    suspend fun execute(notes: List<String>): DiaryGenerationResult {
         val apiKey = SettingsManager.getApiKey(context)
         val aiModel = SettingsManager.getAiModel(context)
 
-        // 检查 API Key 是否已设置
         if (apiKey.isBlank()) {
             throw IllegalStateException("请先在设置中配置 API 密钥")
         }
 
-        // 根据模型类型选择 Provider
-        val provider = when (aiModel) {
-            "OpenAI" -> openAIProvider
-            "DeepSeek" -> deepSeekProvider
-            else -> openAIProvider
-        }
-
-        // 将笔记列表整合成完整的 Prompt
+        val provider = getProvider(aiModel)
         val prompt = buildDiaryWithTodoPrompt(notes)
-
-        // 调用所选 Provider 的 generate 函数
         val raw = provider.generate(prompt, apiKey)
         val (content, todos) = parseDiaryAndTodo(raw)
-
-        // 基于日记正文做情绪分析
         val mood = analyzeMood(content)
 
         return DiaryGenerationResult(
@@ -75,23 +42,20 @@ class LlmManager(private val context: Context) {
         )
     }
 
-    /**
-     * 单独对一篇日记做情绪分析（供详情页按需调用）
-     */
-    suspend fun analyzeMood(content: String): MoodResult? {
-        val apiKey = SettingsManager.getApiKey(context)
-        if (apiKey.isBlank()) {
-            // 不抛异常，返回 null，让调用方自行决定是否提示
-            return null
-        }
-
-        val aiModel = SettingsManager.getAiModel(context)
-        val provider = when (aiModel) {
+    private fun getProvider(aiModel: String): LlmProvider {
+        return when (aiModel) {
             "OpenAI" -> openAIProvider
             "DeepSeek" -> deepSeekProvider
             else -> openAIProvider
         }
+    }
 
+    private suspend fun analyzeMood(content: String): MoodResult? {
+        val apiKey = SettingsManager.getApiKey(context)
+        if (apiKey.isBlank()) return null
+
+        val aiModel = SettingsManager.getAiModel(context)
+        val provider = getProvider(aiModel)
         val prompt = buildMoodPrompt(content)
         val raw = provider.generate(prompt, apiKey)
 
@@ -102,9 +66,6 @@ class LlmManager(private val context: Context) {
         }
     }
 
-    /**
-     * 构建「日记 + 待办清单」的 Prompt
-     */
     private fun buildDiaryWithTodoPrompt(notes: List<String>): String {
         val notesText = if (notes.isEmpty()) {
             "今天我没有记录下任何具体的想法，感到有些空白。"
@@ -146,9 +107,6 @@ class LlmManager(private val context: Context) {
         """.trimIndent()
     }
 
-    /**
-     * 构建情绪分析 Prompt，要求模型返回 JSON：{"label":"开心","score":2}
-     */
     private fun buildMoodPrompt(content: String): String {
         return """
             你是一名情绪分析助手。下面会给你一篇中文日记正文，请你判断作者整体的情绪状态。
@@ -173,9 +131,6 @@ class LlmManager(private val context: Context) {
         """.trimIndent()
     }
 
-    /**
-     * 根据约定分隔符解析出日记正文和待办清单
-     */
     private fun parseDiaryAndTodo(raw: String): Pair<String, List<String>> {
         val separator = "\n---TODO---"
         val parts = raw.split(separator, limit = 2)

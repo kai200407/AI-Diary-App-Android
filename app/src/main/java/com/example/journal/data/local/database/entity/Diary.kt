@@ -1,4 +1,4 @@
-package com.example.journal
+package com.example.journal.data.local.database.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -23,7 +23,7 @@ data class Diary(
     // （可选）从日记中抽取的待办清单原始文本，每行一个待办
     val todoRaw: String? = null,
 
-    // （可选）情绪标签，如 “开心”“平静”“焦虑” 等
+    // （可选）情绪标签，如 "开心""平静""焦虑" 等
     val moodLabel: String? = null,
 
     // （可选）情绪评分，例如 -2（很负面）~ 2（很正面），或 0 表示中性

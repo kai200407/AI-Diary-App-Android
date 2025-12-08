@@ -1,4 +1,4 @@
-package com.example.journal
+package com.example.journal.presentation.screen.settings
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,7 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,31 +41,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import androidx.navigation.compose.rememberNavController
-import com.example.journal.ui.theme.JournalTheme
 
+/**
+ * 设置页
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(navController: NavController) {
     val context = LocalContext.current
-    var apiKey by remember {
-        mutableStateOf(SettingsManager.getApiKey(context))
-    }
-    var selectedProvider by remember {
-        mutableStateOf(SettingsManager.getAiModel(context).ifEmpty { "OpenAI" })
-    }
-    var isExpanded by remember { mutableStateOf(false) }
-    val providers = listOf("OpenAI", "DeepSeek")
 
-    DisposableEffect(key1 = Unit) {
-        onDispose {
-            SettingsManager.saveApiKey(context, apiKey)
-            SettingsManager.saveAiModel(context, selectedProvider)
-        }
-    }
+    val viewModel: SettingsViewModel = viewModel(
+        factory = SettingsViewModel.Factory(context)
+    )
+
+    val apiKey by viewModel.apiKey.collectAsState()
+    val selectedProvider by viewModel.selectedProvider.collectAsState()
+    val providers = viewModel.providers
+
+    var isExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -100,11 +96,9 @@ fun SettingsScreen(navController: NavController) {
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(16.dp)
-                .verticalScroll(rememberScrollState()), // 防止小屏幕遮挡
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
-            // 使用 Card 包裹设置项，增加分组感
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.outlinedCardColors(
@@ -113,8 +107,6 @@ fun SettingsScreen(navController: NavController) {
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-
-                    // 标题
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Outlined.Info,
@@ -136,7 +128,7 @@ fun SettingsScreen(navController: NavController) {
                     // API Key 输入
                     OutlinedTextField(
                         value = apiKey,
-                        onValueChange = { apiKey = it },
+                        onValueChange = { viewModel.updateApiKey(it) },
                         label = { Text("API 密钥 (Key)") },
                         placeholder = { Text("sk-...") },
                         modifier = Modifier.fillMaxWidth(),
@@ -182,7 +174,7 @@ fun SettingsScreen(navController: NavController) {
                                 DropdownMenuItem(
                                     text = { Text(provider) },
                                     onClick = {
-                                        selectedProvider = provider
+                                        viewModel.updateProvider(provider)
                                         isExpanded = false
                                     }
                                 )
@@ -200,13 +192,5 @@ fun SettingsScreen(navController: NavController) {
                 }
             }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun SettingsScreenPreview() {
-    JournalTheme {
-        SettingsScreen(navController = rememberNavController())
     }
 }

@@ -1,0 +1,97 @@
+<resources>
+    <!-- App Name -->
+    <string name="app_name">AI Diary</string>
+
+    <!-- Common -->
+    <string name="confirm">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="back">Back</string>
+    <string name="loading">Loading...</string>
+    <string name="error">Error</string>
+    <string name="success">Success</string>
+
+    <!-- Navigation -->
+    <string name="nav_diary_list">Diary List</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_mood_trend">Mood Trend</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Main Screen -->
+    <string name="main_title">Today · Record</string>
+    <string name="today_notes_title">📝 Today\'s Thoughts</string>
+    <string name="no_notes_hint">No notes yet, start recording...</string>
+    <string name="btn_record_thought">Record Thought</string>
+    <string name="btn_generate_diary">Generate Diary</string>
+    <string name="please_record_first">Please record some notes first</string>
+    <string name="diary_generated_title">Diary Generated and Saved</string>
+    <string name="great">Great!</string>
+
+    <!-- Diary List -->
+    <string name="diary_list_title">AI Diary</string>
+    <string name="no_diary_hint">No diaries yet.\nGo to \"Today\" to record some thoughts!</string>
+    <string name="generated_at">Generated at %s</string>
+    <string name="mood_label">Mood: %1$s (%2$d)</string>
+
+    <!-- Diary Detail -->
+    <string name="diary_detail_title">Diary of %s</string>
+    <string name="diary_not_found">Diary not found, it may have been deleted.</string>
+    <string name="todo_list_title">To-Do List</string>
+    <string name="related_notes_title">Related Thoughts</string>
+
+    <!-- Mood Trend -->
+    <string name="mood_trend_title">Mood Trend</string>
+    <string name="no_mood_data">No mood data yet.\nGenerate some diaries first!</string>
+    <string name="mood_very_positive">Great mood recently! Keep it up 😊</string>
+    <string name="mood_positive">Overall positive mood 🙂</string>
+    <string name="mood_neutral">Mood is stable 😐</string>
+    <string name="mood_slightly_negative">Might be a bit stressed recently 😔</string>
+    <string name="mood_negative">Mood has been down, take care of yourself 💪</string>
+    <string name="recent_days_mood">Mood records of recent %d days</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Configure your AI assistant</string>
+    <string name="ai_service_config">AI Service Configuration</string>
+    <string name="api_key_label">API Key</string>
+    <string name="api_key_placeholder">sk-...</string>
+    <string name="api_key_hint">Your key is stored locally and never uploaded.</string>
+    <string name="ai_provider_label">AI Provider</string>
+    <string name="model_style_hint">Different models have different writing styles.</string>
+
+    <!-- Reminder -->
+    <string name="reminder_settings">Reminder Settings</string>
+    <string name="daily_reminder">Daily Reminder</string>
+    <string name="reminder_time">Reminder Time</string>
+    <string name="notification_title">📝 Time to write your diary!</string>
+    <string name="notification_content">Record your thoughts and let AI organize them into a diary!</string>
+
+    <!-- Speech -->
+    <string name="speech_prompt">Start speaking...</string>
+    <string name="speech_not_supported">Speech recognition not supported on this device</string>
+    <string name="permission_required">Microphone permission is required for voice recording</string>
+
+    <!-- Export -->
+    <string name="export">Export</string>
+    <string name="export_markdown">Export as Markdown</string>
+    <string name="export_text">Export as Text</string>
+    <string name="export_success">Export successful</string>
+    <string name="export_failed">Export failed</string>
+
+    <!-- Privacy -->
+    <string name="privacy_warning_title">⚠️ Privacy Warning</string>
+    <string name="privacy_warning_content">Sensitive information detected. Avoid recording personal sensitive data in your diary.</string>
+
+    <!-- Tags -->
+    <string name="tags">Tags</string>
+    <string name="add_tag">Add Tag</string>
+    <string name="manage_tags">Manage Tags</string>
+    <string name="tag_name">Tag Name</string>
+    <string name="tag_color">Tag Color</string>
+
+    <!-- Language -->
+    <string name="language_settings">Language Settings</string>
+    <string name="language_chinese">中文</string>
+    <string name="language_english">English</string>
+</resources>

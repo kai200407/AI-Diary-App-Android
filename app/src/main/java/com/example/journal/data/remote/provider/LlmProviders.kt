@@ -1,6 +1,5 @@
-package com.example.journal
+package com.example.journal.data.remote.provider
 
-import com.google.gson.annotations.SerializedName
 import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -101,7 +100,7 @@ interface DeepSeekApi {
 class OpenAIProvider : LlmProvider {
     private val retrofit = Retrofit.Builder()
         .baseUrl("https://api.openai.com/")
-        .client(llmApiClient) // 使用自定义的 OkHttpClient
+        .client(llmApiClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
@@ -146,7 +145,7 @@ class OpenAIProvider : LlmProvider {
 class DeepSeekProvider : LlmProvider {
     private val retrofit = Retrofit.Builder()
         .baseUrl("https://api.deepseek.com/")
-        .client(llmApiClient) // 使用自定义的 OkHttpClient
+        .client(llmApiClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
